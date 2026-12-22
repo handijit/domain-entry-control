@@ -106,7 +106,7 @@ const card = entry.credentials.save({
 const scan = { pointId: desk.id, code: "0012345678" };
 const first = entry.gate.scan(scan);
 [first.decision, first.direction]; // ["allow", "in"]
-first.pass.warnings; // [{ code: "debt", message: "Borcu var: ₺750,00." }]
+first.pass.warnings; // [{ code: "debt", message: "Borcu var: 750,00 TL." }]
 
 // The reader reads the card once more: refused, and still one person inside.
 entry.gate.scan(scan).reason; // "repeat"

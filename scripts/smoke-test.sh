@@ -43,7 +43,7 @@ try {
 }
 if (
   first.decision !== "allow" ||
-  first.warnings[0]?.message !== "Borcu var: ₺750,00." ||
+  first.warnings[0]?.message !== "Borcu var: 750,00 TL." ||
   second.reason !== "repeat" ||
   scan("0012345678").reason !== "lost_credential" ||
   entry.gate.insideCount() !== 1 ||

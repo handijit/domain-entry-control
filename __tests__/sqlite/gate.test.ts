@@ -277,7 +277,7 @@ describe("a debt", () => {
     const point = w.point("in");
     w.card("1");
     const scan = () => w.service.gate.scan({ pointId: point.id, code: "1" });
-    const warning = { code: "debt", message: "Borcu var: ₺750,00." };
+    const warning = { code: "debt", message: "Borcu var: 750,00 TL." };
     const { pass, decision, warnings } = scan();
     expect([decision, warnings]).toEqual(["allow", [warning]]);
     owed = 0;
@@ -494,7 +494,7 @@ describe("an override", () => {
       decision: "allow",
       source: "override",
       reason: null,
-      warnings: [{ code: "debt", message: "Borcu var: ₺1,00." }],
+      warnings: [{ code: "debt", message: "Borcu var: 1,00 TL." }],
       override: { reason: "Antrenör bekliyor", deniedPassId: denied.pass.id },
       consumption: { type: "entitlement.movement" },
     });
@@ -543,7 +543,7 @@ describe("an override", () => {
     expect(
       w.service.gate.override({ passId: denied.pass.id, reason: "İki kişi" })
         .pass.warnings
-    ).toEqual([{ code: "debt", message: "Borcu var: ₺2,00." }]);
+    ).toEqual([{ code: "debt", message: "Borcu var: 2,00 TL." }]);
   });
 
   test("an unknown card is let through as nobody", () => {

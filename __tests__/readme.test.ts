@@ -55,7 +55,7 @@ test("quick start", () => {
   const first = entry.gate.scan(scan);
   expect([first.decision, first.direction]).toEqual(["allow", "in"]);
   expect(first.pass.warnings).toEqual([
-    { code: "debt", message: "Borcu var: ₺750,00." },
+    { code: "debt", message: "Borcu var: 750,00 TL." },
   ]);
 
   // The reader reads the card once more: refused, and still one person inside.

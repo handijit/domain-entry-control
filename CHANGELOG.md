@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-23
+
+### Fixed
+
+- The debt warning writes the amount as every screen does: "Borcu var: 1.250,50 TL.", not "₺1.250,50".
+
 ## [1.1.0] - 2026-12-22
 
 For programs that keep times and open no door (staff attendance). A file of 1.0.0 gets one new

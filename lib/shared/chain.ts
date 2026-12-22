@@ -1,4 +1,5 @@
 import { formatMoney } from "@handijitcom/tr";
+import type { MoneyCurrency } from "@handijitcom/tr";
 
 import type {
   ChainOutcome,
@@ -93,6 +94,10 @@ const credentialRefusal = (
   return null;
 };
 
+/** An amount as the screens write it: "1.250,50 TL", "5,00 EUR". */
+const amountOf = (minor: number, currency: MoneyCurrency): string =>
+  `${formatMoney(minor, { currency, symbol: false })} ${currency === "TRY" ? "TL" : currency}`;
+
 /** What the gate says of the holder's debt, or null without one. */
 const debtVerdict = (
   port: DebtPort,
@@ -109,7 +114,7 @@ const debtVerdict = (
   return {
     code: REASONS.debt,
     message: fillText(texts.decisions.debt, {
-      amount: formatMoney(debt.amount, { currency: debt.currency ?? "TRY" }),
+      amount: amountOf(debt.amount, debt.currency ?? "TRY"),
     }),
   };
 };

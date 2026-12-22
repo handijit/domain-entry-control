@@ -160,7 +160,7 @@ describe("decide", () => {
     const warned = decide(facts(), [], { debt: { of: of(125_050) } });
     expect(warned.decision).toBe("allow");
     expect(warned.warnings).toEqual([
-      { code: "debt", message: "Borcu var: ₺1.250,50." },
+      { code: "debt", message: "Borcu var: 1.250,50 TL." },
     ]);
     for (const blocks of [true, () => true])
       expect(
@@ -168,7 +168,7 @@ describe("decide", () => {
       ).toMatchObject({
         step: "debt",
         reason: "debt",
-        message: "Borcu var: ₺0,01.",
+        message: "Borcu var: 0,01 TL.",
         warnings: [],
       });
     expect(
@@ -176,7 +176,7 @@ describe("decide", () => {
         debt: { of: () => ({ amount: 500, currency: "EUR" }) },
         texts: mergeEntryControlTexts({ decisions: { debt: "Borç {amount}" } }),
       }).warnings[0]?.message
-    ).toBe("Borç €5,00");
+    ).toBe("Borç 5,00 EUR");
     for (const none of [of(0), of(-500), () => null])
       expect(decide(facts(), [], { debt: { of: none } }).warnings).toEqual([]);
     expect(() => decide(facts(), [], { debt: { of: of(1.5) } })).toThrow(
