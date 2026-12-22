@@ -26,8 +26,8 @@ import type { Internals } from "./context";
 /** The credentials part of the service. */
 type CredentialsPart = {
   /**
-   * Adds (`id: null`) or changes a credential. A card has its number; a QR code's text is always
-   * generated. A code belongs to one active credential at a time; the kind never changes.
+   * Adds (`id: null`) or changes a credential. A card and a terminal user have their number; a QR
+   * code's text is always generated. A code belongs to one active credential at a time; the kind never changes.
    */
   readonly save: (input: CredentialInput) => Credential;
   /**
@@ -62,10 +62,16 @@ const createCredentials = (x: Internals): CredentialsPart => {
       except
     ) !== undefined;
 
-  /** A card's number checked: its trimmed form, or an issue. */
-  const cardNumber = (raw: unknown): { code: string } | { issue: string } => {
+  /** A card's or a terminal user's number checked: its trimmed form, or an issue. */
+  const numberOf = (
+    kind: unknown,
+    raw: unknown
+  ): { code: string } | { issue: string } => {
     const code = typeof raw === "string" ? raw.trim() : "";
-    if (code === "") return { issue: t.codeRequired };
+    if (code === "")
+      return {
+        issue: kind === "terminal_user" ? t.userNoRequired : t.codeRequired,
+      };
     if (code.length > LIMITS.code)
       return { issue: fillText(t.codeTooLong, { max: LIMITS.code }) };
     return { code };
@@ -99,7 +105,7 @@ const createCredentials = (x: Internals): CredentialsPart => {
           issue("code", t.qrGenerated);
         code ??= generateQrCode();
       } else if (code === undefined || input.code !== undefined) {
-        const checked = cardNumber(input.code);
+        const checked = numberOf(kind, input.code);
         if ("issue" in checked) issue("code", checked.issue);
         else code = checked.code;
       }
@@ -185,7 +191,7 @@ const createCredentials = (x: Internals): CredentialsPart => {
           issues.push({ field: "code", message: t.qrGenerated });
         code = generateQrCode();
       } else {
-        const checked = cardNumber(input.code);
+        const checked = numberOf(old.kind, input.code);
         if ("issue" in checked)
           issues.push({ field: "code", message: checked.issue });
         else {

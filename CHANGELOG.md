@@ -6,6 +6,36 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
+For programs that keep times and open no door (staff attendance). A file of 1.0.0 gets one new
+index (schema version 2); no row changes.
+
+### Added
+
+- **`passes.record`**: writes what a reader read, with no step, unit, debt or refusal. A code nobody
+  holds is kept without a subject.
+- **`passes.addManual`**: a forgotten scan written by hand, with its reason (source `manual`).
+- **`passes.unknown` and `passes.assign`**: the codes nobody holds, and giving their passes to their
+  holder in new rows (warning `assigned`). The same file imported again still adds nothing, and
+  undoing its import takes the new rows back.
+- `passes.reverse(id, { reason })` keeps the reason on the reversing row.
+- The credential kind **`terminal_user`**: the holder's number in a (fingerprint) terminal. Only a
+  pass file answers to it; typed at a reader it is unknown.
+- The point kinds `fingerprint_terminal` and `manual`.
+- The service option **`holds`**: whether a recorded pass is its credential's holder's on that day.
+
+### Changed
+
+- A pass file goes in faster: each question is prepared once, and a pass's facts are gathered only
+  when `matchSession` is given.
+
+### Fixed
+
+- In a pass file without a way column, a card read twice within the repeat window went in and out
+  at once and turned the rest of the day round. The second reading goes the same way now.
+- In such a file a code nobody holds started every file with a way in.
+
 ## [1.0.0] - 2026-12-22
 
 First release under the `@handijitcom` scope: previously `@handijit/domain-entry-control`,

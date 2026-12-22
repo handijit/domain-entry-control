@@ -83,6 +83,7 @@ export type {
   VisitId,
 } from "./types/ids";
 export type {
+  AssignOutcome,
   ChainOutcome,
   Credential,
   CredentialKind,
@@ -96,6 +97,7 @@ export type {
   GateDecision,
   GateFeed,
   GateWarning,
+  HolderClaim,
   HolderFacts,
   InactiveReason,
   InsideEntry,
@@ -112,19 +114,24 @@ export type {
   StepRefusal,
   StepVerdict,
   StepWarning,
+  UnknownCode,
   Visit,
 } from "./types/model";
 export type {
+  AssignInput,
   CredentialInput,
   CredentialListInput,
   CredentialReplaceInput,
   EntryImportRequest,
   FeedInput,
   InsideInput,
+  ManualPassInput,
   OverrideInput,
   PassListInput,
   PointInput,
+  ReverseInput,
   ScanInput,
+  UnknownCodesInput,
   VisitInput,
   VisitListInput,
 } from "./types/input";

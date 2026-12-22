@@ -5,16 +5,12 @@ import type { SqlValue } from "@handijitcom/data/sqlite";
 import {
   debtVerdict,
   decide,
-  DIRECTIONS,
-  fillText,
   LIMITS,
   REASONS,
 } from "@handijitcom/domain-entry-control";
 import type {
   ChainOutcome,
-  Credential,
   CredentialId,
-  Direction,
   FeedInput,
   GateCheck,
   GateDecision,
@@ -27,7 +23,6 @@ import type {
   OverrideInput,
   Pass,
   PassId,
-  Point,
   PointId,
   RecordRef,
   ScanFacts,
@@ -88,53 +83,17 @@ const NOT_ENTITLED_CODES: readonly string[] = ["BLOCKED", "WRONG_STATUS"];
 const createGate = (x: Internals, log: PassLog): GatePart => {
   const t = x.texts.gate;
 
-  /** A live point, or `NOT_FOUND` on `pointId`. */
-  const pointOf = (id: unknown): Point => {
-    const row = typeof id === "string" ? x.stores.point.get(id) : undefined;
-    return row === undefined
-      ? x.fail("NOT_FOUND", t.pointNotFound, "pointId")
-      : x.toPoint(row);
-  };
-
-  /** The way of a scan: the point's, the caller's, or out for a holder who is inside. */
-  const directionOf = (
-    point: Point,
-    given: Direction | undefined,
-    credential: Credential | null,
-    at: string
-  ): Direction => {
-    if (given !== undefined && !DIRECTIONS.includes(given))
-      x.fail("INVALID", t.directionInvalid, "direction");
-    if (point.direction !== "both") {
-      if (given !== undefined && given !== point.direction)
-        x.fail(
-          "INVALID",
-          fillText(t.directionMismatch, {
-            direction: t.direction[point.direction],
-          }),
-          "direction"
-        );
-      return point.direction;
-    }
-    return given ?? (log.insideSince(credential, at) === null ? "in" : "out");
-  };
-
   /** A scan read and decided; nothing written. */
   const evaluate = (
     scan: ScanInput
   ): { code: string; facts: ScanFacts; outcome: ChainOutcome } => {
-    const point = pointOf(scan.pointId);
-    const code = typeof scan.code === "string" ? scan.code.trim() : "";
-    if (code === "") x.fail("INVALID", t.codeRequired, "code");
-    if (code.length > LIMITS.code)
-      x.fail("INVALID", fillText(t.codeTooLong, { max: LIMITS.code }), "code");
-    const at = x.instantOf(scan.at, "at");
-    const credential = x.credentialByCode(code);
+    const { point, code, at } = log.readScan(scan);
+    const credential = x.credentialAtReader(code);
     const facts = log.factsOf({
       point,
       credential,
       subject: credential?.contact ?? credential?.object ?? null,
-      direction: directionOf(point, scan.direction, credential, at),
+      direction: log.directionOf(point, scan.direction, credential, at),
       at,
       source: "live",
     });
@@ -252,20 +211,7 @@ const createGate = (x: Internals, log: PassLog): GatePart => {
         ) !== undefined
       )
         x.fail("WRONG_STATUS", t.alreadyOverridden, "passId");
-      const reason =
-        typeof input.reason === "string" ? input.reason.trim() : "";
-      if (reason.length < LIMITS.reasonMin)
-        x.fail(
-          "INVALID",
-          fillText(t.reasonRequired, { min: LIMITS.reasonMin }),
-          "reason"
-        );
-      if (reason.length > LIMITS.reasonMax)
-        x.fail(
-          "INVALID",
-          fillText(t.reasonTooLong, { max: LIMITS.reasonMax }),
-          "reason"
-        );
+      const reason = x.reasonOf(input.reason, t.reasonRequired);
       const at = x.instantOf(input.at, "at");
       const point = x.toPoint(
         x.stores.point.get(denied.pointId, { deleted: true }) as Row
@@ -382,7 +328,7 @@ const createGate = (x: Internals, log: PassLog): GatePart => {
     let where = "p.passed_at <= ?";
     if (input.pointId !== undefined) {
       where += " AND p.point_id = ?";
-      params.push(pointOf(input.pointId).id);
+      params.push(log.pointOf(input.pointId).id);
     }
     const passes = x
       .all<Row>(

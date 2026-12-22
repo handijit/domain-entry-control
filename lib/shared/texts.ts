@@ -19,17 +19,20 @@ const ENTRY_CONTROL_TEXTS = {
       "Bu kod başka bir okutma noktasında kullanılıyor. Başka bir kod yazın.",
     nameRequired: "Okutma noktasının adını yazın.",
     nameTooLong: "Nokta adı en çok {max} karakter olabilir.",
-    kindInvalid: "Nokta türü giriş ekranı ya da terminal olmalı.",
+    kindInvalid:
+      "Nokta türü giriş ekranı, terminal, parmak izi terminali ya da elle kayıt olmalı.",
     directionInvalid: "Geçiş yönü giriş, çıkış ya da her ikisi olmalı.",
     notFound:
       "Okutma noktası bulunamadı; silinmiş olabilir. Listeyi yenileyip yeniden seçin.",
     saveFailed: "Okutma noktası kaydedilemedi. İşaretli alanları düzeltin.",
   },
   credentials: {
-    kindInvalid: "Kimlik aracı kart ya da QR kod olmalı.",
+    kindInvalid:
+      "Kimlik aracı kart, QR kod ya da terminal kullanıcı numarası olmalı.",
     kindLocked:
       "Kimlik aracının türü değiştirilemez. Bunun yerine yeni bir kimlik aracı ekleyin.",
     codeRequired: "Kart numarasını yazın.",
+    userNoRequired: "Terminaldeki kullanıcı numarasını yazın.",
     codeTooLong: "Kod en çok {max} karakter olabilir.",
     qrGenerated:
       "QR kodunu program üretir; elle yazılmaz. Yeni kod için kartı yenileyin.",
@@ -72,6 +75,12 @@ const ENTRY_CONTROL_TEXTS = {
     notFound: "Geçiş kaydı bulunamadı.",
     alreadyReversed: "Bu geçişin ters kaydı zaten yazılmış.",
     reversal: "Ters kayıt yeniden ters çevrilemez.",
+    reasonRequired: "Gerekçeyi en az {min} karakterle yazın.",
+    atRequired: "Geçişin tarih ve saatini yazın.",
+    atInFuture: "Geçiş anı şu andan sonra olamaz.",
+    credentialUnassigned:
+      "Bu kimlik aracı bir kişiye ya da birime bağlı değil. Önce sahibini seçin.",
+    assigned: "Kod okutulduğunda tanımlı değildi; sonradan bağlandı.",
   },
   visits: {
     nameRequired: "Ziyaretçinin adını yazın.",

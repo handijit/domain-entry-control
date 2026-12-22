@@ -22,7 +22,7 @@ const effective = (alias = ""): string =>
 const EFFECTIVE = effective();
 
 /**
- * The module's tables (declared in `ENTRY_CONTROL_TABLES`), in one step: the first version.
+ * The module's tables (declared in `ENTRY_CONTROL_TABLES`): the first version.
  *
  * - A point's code is unique among live points. A credential's code is unique among the live
  *   **active** ones: a card switched off keeps its history with whom it belonged to, and the same
@@ -138,9 +138,18 @@ CREATE INDEX entrycontrol_visit_contact_idx ON entrycontrol_visit (visited_conta
 CREATE INDEX entrycontrol_visit_object_idx ON entrycontrol_visit (visited_object_type, visited_object_id, entered_at) WHERE deleted_at IS NULL;
 `;
 
+/**
+ * The recorded passes nobody holds, by code: what `passes.unknown` and `passes.assign` read, small
+ * however long the log is.
+ */
+const UNKNOWN_CODES_SQL = `
+CREATE INDEX entrycontrol_pass_unknown_idx ON entrycontrol_pass (presented_code, passed_at) WHERE ${EFFECTIVE} AND subject_id IS NULL;
+`;
+
 /** The steps, in order: step `n` takes the tables from version `n - 1` to `n`. */
 const ENTRY_CONTROL_SCHEMA_STEPS: readonly ModuleStep[] = Object.freeze([
   ENTRY_CONTROL_SCHEMA_SQL,
+  UNKNOWN_CODES_SQL,
 ]);
 
 /** The version this package's service expects. */

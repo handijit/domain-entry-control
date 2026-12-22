@@ -12,13 +12,22 @@ const frozen = <T>(values: readonly T[]): readonly T[] =>
   Object.freeze([...values]);
 
 /** What a credential may be. */
-const CREDENTIAL_KINDS = frozen<CredentialKind>(["card", "qr"]);
+const CREDENTIAL_KINDS = frozen<CredentialKind>([
+  "card",
+  "qr",
+  "terminal_user",
+]);
 
 /** Why a credential may be switched off for good. */
 const INACTIVE_REASONS = frozen<InactiveReason>(["lost", "damaged"]);
 
 /** What a scan point may be. */
-const POINT_KINDS = frozen<PointKind>(["screen", "terminal"]);
+const POINT_KINDS = frozen<PointKind>([
+  "screen",
+  "terminal",
+  "fingerprint_terminal",
+  "manual",
+]);
 
 /** Which way a point lets people through. */
 const POINT_DIRECTIONS = frozen<PointDirection>(["in", "out", "both"]);
@@ -30,7 +39,7 @@ const DIRECTIONS = frozen<Direction>(["in", "out"]);
 const DECISIONS = frozen<Decision>(["allow", "deny"]);
 
 /** Where a pass comes from. */
-const PASS_SOURCES = frozen<PassSource>(["live", "file", "override"]);
+const PASS_SOURCES = frozen<PassSource>(["live", "file", "override", "manual"]);
 
 /**
  * The order numbers of the package's own steps. Every other step stands strictly between the
@@ -62,6 +71,8 @@ const REASONS = Object.freeze({
   repeat: "repeat",
   /** A terminal's pass file says the terminal refused the scan. */
   deviceDenied: "device_denied",
+  /** A warning: the pass's code was nobody's when it was read and was given to its holder later. */
+  assigned: "assigned",
 });
 
 /**
@@ -85,7 +96,7 @@ const LIMITS = Object.freeze({
   label: 200,
   /** A polymorphic reference's type (`party.contact`). */
   refType: 64,
-  /** An override's reason. */
+  /** The reason of an override, a pass by hand or a reversal. */
   reasonMin: 5,
   reasonMax: 500,
   /** A step's sentence as the pass keeps it. */

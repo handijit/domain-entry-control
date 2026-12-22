@@ -22,7 +22,7 @@ import {
 import { person, setup, uuid } from "../support/gate";
 
 describe("the schema", () => {
-  test("one step, idempotent, inside the host's transaction", () => {
+  test("two steps, idempotent, inside the host's transaction", () => {
     const db = new DatabaseSync(":memory:");
     migrateDataTables(db);
     expect(entryControlSchemaVersion(db)).toBe(0);
@@ -34,11 +34,11 @@ describe("the schema", () => {
           return work();
         },
       })
-    ).toEqual({ from: 0, to: 1 });
+    ).toEqual({ from: 0, to: 2 });
     expect(calls).toBe(1);
-    expect(migrateEntryControlSchema(db)).toEqual({ from: 1, to: 1 });
+    expect(migrateEntryControlSchema(db)).toEqual({ from: 2, to: 2 });
     expect(entryControlSchemaVersion(db)).toBe(ENTRY_CONTROL_SCHEMA_VERSION);
-    expect(ENTRY_CONTROL_SCHEMA_STEPS).toEqual([ENTRY_CONTROL_SCHEMA_SQL]);
+    expect(ENTRY_CONTROL_SCHEMA_STEPS[0]).toBe(ENTRY_CONTROL_SCHEMA_SQL);
   });
 
   test("the module declares every table with exactly its columns", () => {
@@ -200,6 +200,9 @@ describe("a large history", () => {
     expect(
       timed(() => passes.list({ subject: person(5), limit: 50 }))
     ).toBeLessThan(20);
+    expect(
+      timed(() => passes.unknown().length + passes.unknown({ limit: 1 }).length)
+    ).toBeLessThan(5);
     const plans = (sql: string): string =>
       w.db
         .prepare(`EXPLAIN QUERY PLAN ${sql}`)

@@ -12,6 +12,8 @@ and a **debt** port, an append-only **pass log** with every scan in it, a reason
 
 - **The first failing check is the reason.** Credential, the engine's steps (membership, hours),
   units left, debt, the card read again: in that order, and the gate shows one sentence.
+- **Or only the record.** A program that keeps times writes what the reader read (`passes.record`), a
+  forgotten scan by hand, and gives an unknown code's passes to their holder later.
 - **A debt warns.** The member goes in, the attendant sees the sentence, the pass keeps it. The
   engine's setting makes it refuse instead.
 - **All or nothing.** The pass, the drawn unit and the matched session are one transaction: a unit
@@ -26,6 +28,7 @@ and a **debt** port, an append-only **pass log** with every scan in it, a reason
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Units from domain-entitlement](#units-from-domain-entitlement)
+- [Keeping times](#keeping-times)
 - [Concepts](#concepts)
 - [Limits worth knowing](#limits-worth-knowing)
 - [API reference](#api-reference)
@@ -166,14 +169,56 @@ const units: EntitlementPort = {
 - Frozen, expired and cancelled memberships are the engine's `membership` step (order 200), before
   the units are asked for.
 
+## Keeping times
+
+A staff attendance program opens no door: every reading is written, and corrections are new rows.
+
+```ts
+const entry = createEntryControlService(data, {
+  // One reading, however often the card is held out within two minutes.
+  repeatSec: 120,
+  // A pass after the last working day is not the employee's.
+  holds: ({ subject, local }) => worksOn(subject, local.date),
+});
+
+entry.passes.record({ pointId: desk.id, code }); // the reader at the program's computer
+// A terminal's file: `imports.passLog`; a fingerprint terminal's users are `terminal_user`s.
+entry.passes.addManual({
+  pointId: hand.id, // a point of kind "manual"
+  subject: { type: "party.contact", id: contactId },
+  at: "2026-11-12T15:00:00.000Z",
+  direction: "out",
+  reason: "Kartını unuttu",
+});
+entry.passes.reverse(passId, { reason: "Yanlış kart" });
+
+entry.passes.unknown(); // [{ code: "0077", count: 12, firstAt, lastAt }]
+const card = entry.credentials.save({
+  id: null,
+  kind: "card",
+  code: "0077",
+  contact,
+});
+entry.passes.assign({ credentialId: card.id }); // { assigned: 12, skipped: 0 }
+```
+
+- Every recorded pass is `allow`; whether a second reading counts is the program's calculation.
+- At a two-way point the way follows the holder's last pass: the same way when it is read again
+  within `repeatSec`, out after an entry that still counts as inside, in otherwise. A code nobody
+  holds goes in and out the same way.
+- `assign` takes `from` and `to`: call it once for each stretch the program's period lock leaves open.
+- The package asks no consent: before a `terminal_user` is saved the program checks the employee's
+  explicit consent. No fingerprint, template or image is kept anywhere.
+
 ## Concepts
 
-- **Point.** Where a scan is made: a `screen` (a reader at the program's computer) or a `terminal`
-  whose passes arrive as a file. It lets people `in`, `out` or `both` ways. At a two-way point the
+- **Point.** Where a scan is made: a `screen` (a reader at the program's computer), a `terminal` or
+  `fingerprint_terminal` whose passes arrive as a file, or `manual` for passes by hand. It lets people `in`, `out` or `both` ways. At a two-way point the
   way is worked out: out for a holder who is inside, in otherwise.
 - **Credential.** A `card` with a number, or a `qr` whose text the package generates: 12
   characters, 60 random bits, none of them alike to the eye (no I, L, O, U). A typed QR text is
-  refused, so nobody hands out `1001`, `1002`. It belongs to a person (`contact`), a unit (`object`)
+  refused, so nobody hands out `1001`, `1002`. A `terminal_user` is the holder's number in a
+  terminal; only a pass file answers to it, since anybody could type it at a reader. It belongs to a person (`contact`), a unit (`object`)
   or both. A code is unique among **active** credentials, whatever its case.
 - **Lost and reissued.** `credentials.replace` switches the old one off with its reason and gives
   the holder a new one, in one transaction. A lost card is refused by name (`lost_credential`).
@@ -223,6 +268,7 @@ const units: EntitlementPort = {
 - **A lent card** reads as its holder. The gate screen shows whose card it is; the attendant looks.
 - `gate.scan` trusts the computer's clock; data's clock never goes back within a file.
 - The debt of an imported pass is not asked: the file is the past.
+- A code is one active credential's, whichever terminal: number the users alike in every terminal.
 
 ## API reference
 
@@ -239,7 +285,7 @@ const units: EntitlementPort = {
 
 ### Service (`@handijitcom/domain-entry-control/sqlite`)
 
-`createEntryControlService(data, { steps?, entitlement?, debt?, matchSession?, repeatSec?, insideHours?, timeZone?, texts? })`
+`createEntryControlService(data, { steps?, entitlement?, debt?, matchSession?, holds?, repeatSec?, insideHours?, timeZone?, texts? })`
 over the host's `DataContext`; every write runs in one transaction and is journaled. `repeatSec`,
 `insideHours` and `debt.blocks` may be functions, read at each use, so a changed setting counts at
 the next scan.
@@ -254,7 +300,11 @@ the next scan.
 | `gate.override({ passId, reason, at? })`                                                                                                                                                                                 | Lets a refused scan through: `{ override, pass }`               |
 | `gate.inside({ at?, since? })`, `insideCount`, `feed({ pointId?, limit? })`                                                                                                                                              | Who is inside; the gate screen's latest passes and counts       |
 | `passes.get`, `list({ from?, to?, pointId?, credentialId?, subject?, decision?, source?, warned?, limit? })`                                                                                                             | The log, newest first                                           |
-| `passes.reverse(id)`                                                                                                                                                                                                     | Takes a pass back                                               |
+| `passes.reverse(id, { reason? }?)`                                                                                                                                                                                       | Takes a pass back                                               |
+| `passes.record({ pointId, code, at?, direction? })`                                                                                                                                                                      | Writes a reading as it is; nothing is decided                   |
+| `passes.addManual({ pointId, subject, at, direction, reason })`                                                                                                                                                          | A pass by hand                                                  |
+| `passes.unknown({ from?, to?, pointId?, limit? })`                                                                                                                                                                       | The codes nobody holds: `{ code, count, firstAt, lastAt }`      |
+| `passes.assign({ credentialId, from?, to? })`                                                                                                                                                                            | Gives a code's passes to its holder: `{ assigned, skipped }`    |
 | `visits.save`, `leave(id, version, at?)`, `get`, `list`, `inside`, `remove`, `restore`                                                                                                                                   | Visitors                                                        |
 | `imports.passLog`                                                                                                                                                                                                        | `{ kind, fields, process, undo }` for data's import pipeline    |
 | `moveSubject(type, fromId, toId, reason?)`                                                                                                                                                                               | Moves every reference of a merged record: `{ moved }`           |

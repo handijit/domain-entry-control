@@ -28,6 +28,7 @@ import type {
   EntryControlTextOverrides,
   EntryControlTexts,
   GateWarning,
+  HolderClaim,
   HolderFacts,
   InactiveReason,
   OverrideId,
@@ -59,6 +60,12 @@ type EntryControlServiceOptions = {
    * inside the pass's transaction.
    */
   matchSession?: (facts: HolderFacts) => RecordRef | null;
+  /**
+   * Whether a recorded pass (`passes.record`, a pass file's row, `passes.assign`) is its
+   * credential's holder's on that day. False leaves the pass with a code nobody holds: an employee
+   * who left, or one whose card was somebody else's before. The gate asks its own steps instead.
+   */
+  holds?: (claim: HolderClaim) => boolean;
   /** The repeat window in seconds, read at each scan; default 60. */
   repeatSec?: number | (() => number);
   /**
@@ -81,11 +88,14 @@ type Internals = {
   readonly timeZone: string;
   readonly steps: readonly DecisionStep[];
   readonly repeatSec: () => number;
+  /** Whether a credential read at `last` and again at `at` is one reading (the repeat window). */
+  readonly isRepeat: (last: string, at: string) => boolean;
   /** The earliest entry that still counts as inside at an instant (exclusive). */
   readonly insideFrom: (at: string) => string;
   readonly entitlement: EntitlementPort | undefined;
   readonly debt: DebtPort | undefined;
   readonly matchSession: EntryControlServiceOptions["matchSession"];
+  readonly holds: EntryControlServiceOptions["holds"];
   readonly stores: {
     readonly point: Store;
     readonly credential: Store;
@@ -115,6 +125,10 @@ type Internals = {
   readonly limitOf: (value: unknown, max: number, fallback: number) => number;
   /** The live credential with a code: the active one, else the one switched off last; or null. */
   readonly credentialByCode: (code: string) => Credential | null;
+  /** The same for a code a reader read: a terminal user's number is none there. */
+  readonly credentialAtReader: (code: string) => Credential | null;
+  /** A reason the caller gave, trimmed and checked; `required` is the sentence for a short one. */
+  readonly reasonOf: (value: unknown, required: string) => string;
   readonly toPoint: (row: Row) => Point;
   readonly toCredential: (row: Row) => Credential;
   readonly toPass: (row: Row) => Pass;
@@ -187,11 +201,28 @@ const makeInternals = (
       fields: field === undefined ? [] : [{ field, message }],
     });
   };
-  const get = <T>(sql: string, ...params: SqlValue[]) =>
-    db.prepare(sql).get(...params) as T | undefined;
+  // A pass file asks the same few questions for every row: each is prepared once.
+  const prepared = new Map<string, ReturnType<SqlConnection["prepare"]>>();
+  const get = <T>(sql: string, ...params: SqlValue[]) => {
+    let statement = prepared.get(sql);
+    if (statement === undefined) {
+      statement = db.prepare(sql);
+      prepared.set(sql, statement);
+    }
+    return statement.get(...params) as T | undefined;
+  };
   const all = <T>(sql: string, ...params: SqlValue[]) =>
     db.prepare(sql).all(...params) as T[];
+  const byCode = (code: string, filter: string): Credential | null => {
+    const row = get<Row>(
+      `SELECT * FROM entrycontrol_credential WHERE code_key = ? AND deleted_at IS NULL ${filter}
+        ORDER BY active DESC, updated_at DESC, id DESC LIMIT 1`,
+      codeKey(code)
+    );
+    return row === undefined ? null : toCredential(row);
+  };
   const repeat = options.repeatSec ?? LIMITS.repeatSecDefault;
+  const repeatSec = typeof repeat === "function" ? repeat : () => repeat;
   const insideHours = options.insideHours ?? LIMITS.insideHoursDefault;
   return {
     data,
@@ -200,7 +231,9 @@ const makeInternals = (
     timeZone:
       options.timeZone ?? readCompany(data)?.time_zone ?? "Europe/Istanbul",
     steps: checkSteps(options.steps ?? []),
-    repeatSec: typeof repeat === "function" ? repeat : () => repeat,
+    repeatSec,
+    isRepeat: (last, at) =>
+      Date.parse(at) - Date.parse(last) < repeatSec() * 1000,
     insideFrom: (at) => {
       const hours =
         typeof insideHours === "function" ? insideHours() : insideHours;
@@ -213,6 +246,7 @@ const makeInternals = (
     entitlement: options.entitlement,
     debt: options.debt,
     matchSession: options.matchSession,
+    holds: options.holds,
     stores: {
       point: createStore(data, ENTRY_CONTROL_TABLES.point),
       credential: createStore(data, ENTRY_CONTROL_TABLES.credential),
@@ -251,13 +285,23 @@ const makeInternals = (
         fail("INVALID", fillText(texts.common.limitInvalid, { max }), "limit");
       return limit as number;
     },
-    credentialByCode: (code) => {
-      const row = get<Row>(
-        `SELECT * FROM entrycontrol_credential WHERE code_key = ? AND deleted_at IS NULL
-          ORDER BY active DESC, updated_at DESC, id DESC LIMIT 1`,
-        codeKey(code)
-      );
-      return row === undefined ? null : toCredential(row);
+    credentialByCode: (code) => byCode(code, ""),
+    credentialAtReader: (code) => byCode(code, "AND kind <> 'terminal_user'"),
+    reasonOf: (value, required) => {
+      const reason = typeof value === "string" ? value.trim() : "";
+      if (reason.length < LIMITS.reasonMin)
+        fail(
+          "INVALID",
+          fillText(required, { min: LIMITS.reasonMin }),
+          "reason"
+        );
+      if (reason.length > LIMITS.reasonMax)
+        fail(
+          "INVALID",
+          fillText(texts.gate.reasonTooLong, { max: LIMITS.reasonMax }),
+          "reason"
+        );
+      return reason;
     },
     toPoint: (row) => ({
       id: row.id as PointId,

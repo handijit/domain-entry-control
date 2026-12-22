@@ -27,8 +27,8 @@ type CredentialInput = {
   readonly version?: number;
   readonly kind: CredentialKind;
   /**
-   * The card's number. Left out for a QR code: its text is always generated, so nobody can guess
-   * it. Left out on a saved credential, its code stays.
+   * The card's number, or the user number in the terminal. Left out for a QR code: its text is
+   * always generated, so nobody can guess it. Left out on a saved credential, its code stays.
    */
   readonly code?: string;
   readonly contact?: RecordRef | null;
@@ -45,7 +45,7 @@ type CredentialReplaceInput = {
   /** The old credential's version. */
   readonly version: number;
   readonly reason: InactiveReason;
-  /** The new card's number; left out for a QR code. */
+  /** The new card's or terminal user's number; left out for a QR code. */
   readonly code?: string;
 };
 
@@ -78,6 +78,43 @@ type OverrideInput = {
   readonly reason: string;
   /** The granted pass's instant; default the data context's now. */
   readonly at?: string;
+};
+
+/** A pass written by hand: a forgotten scan. */
+type ManualPassInput = {
+  readonly pointId: PointId;
+  /** Who passed (`party.contact`). */
+  readonly subject: RecordRef;
+  /** When; not after the data context's now. */
+  readonly at: string;
+  readonly direction: Direction;
+  /** Why it is written by hand (at least 5 characters); the pass keeps it as its `message`. */
+  readonly reason: string;
+};
+
+/** What reversing a pass may say. */
+type ReverseInput = {
+  /** Why (at least 5 characters); the reversing row keeps it as its `message`. */
+  readonly reason?: string;
+};
+
+/** What lists the codes nobody holds. */
+type UnknownCodesInput = {
+  /** From this instant on (inclusive). */
+  readonly from?: string;
+  /** Before this instant (exclusive). */
+  readonly to?: string;
+  readonly pointId?: PointId;
+  readonly limit?: number;
+};
+
+/** Which passes of a credential's code become its holder's. */
+type AssignInput = {
+  readonly credentialId: CredentialId;
+  /** From this instant on (inclusive). */
+  readonly from?: string;
+  /** Before this instant (exclusive). */
+  readonly to?: string;
 };
 
 /** Who is inside at an instant. */
@@ -155,16 +192,20 @@ type EntryImportRequest = {
 };
 
 export type {
+  AssignInput,
   CredentialInput,
   CredentialListInput,
   CredentialReplaceInput,
   EntryImportRequest,
   FeedInput,
   InsideInput,
+  ManualPassInput,
   OverrideInput,
   PassListInput,
   PointInput,
+  ReverseInput,
   ScanInput,
+  UnknownCodesInput,
   VisitInput,
   VisitListInput,
 };

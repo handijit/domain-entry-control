@@ -61,6 +61,6 @@ test("sentinel: the sqlite entry exports exactly its documented names", () => {
 });
 
 test("neither biometry nor a PIN is a credential", () => {
-  expect(pure.CREDENTIAL_KINDS).toEqual(["card", "qr"]);
+  expect(pure.CREDENTIAL_KINDS).toEqual(["card", "qr", "terminal_user"]);
   expect(Object.isFrozen(pure.CREDENTIAL_KINDS)).toBe(true);
 });

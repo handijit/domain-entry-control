@@ -11,15 +11,22 @@ type RecordRef = {
   readonly id: string;
 };
 
-/** What a credential is: a card with a number, or a QR code the package generated. */
-type CredentialKind = "card" | "qr";
+/**
+ * What a credential is: a card with a number, a QR code the package generated, or the number its
+ * holder has in a terminal (`terminal_user`: a fingerprint terminal keeps the finger and gives
+ * only this number). A terminal user number is no secret, so only a terminal's file answers to it:
+ * typed at a reader it is an unknown code.
+ */
+type CredentialKind = "card" | "qr" | "terminal_user";
 /** Why a credential was switched off for good: its holder lost it, or it no longer reads. */
 type InactiveReason = "lost" | "damaged";
 /**
  * What a scan point is: a reader at the program's own computer (`screen`: it types like a
- * keyboard, the attendant opens the door) or a `terminal` whose passes arrive as a file.
+ * keyboard, the attendant opens the door), a `terminal` whose passes arrive as a file, a
+ * `fingerprint_terminal` (the same, told apart because it needs its users' explicit consent) or
+ * `manual`, the point of passes written by hand.
  */
-type PointKind = "screen" | "terminal";
+type PointKind = "screen" | "terminal" | "fingerprint_terminal" | "manual";
 /** Which way a scan point lets people through; `both` works the way out from the last pass. */
 type PointDirection = "in" | "out" | "both";
 /** Which way one pass went. */
@@ -27,10 +34,10 @@ type Direction = "in" | "out";
 /** A scan's decision. */
 type Decision = "allow" | "deny";
 /**
- * Where a pass comes from: a reader at the gate (`live`), a terminal's pass file (`file`) or an
- * override of a refused scan (`override`).
+ * Where a pass comes from: a reader at the gate (`live`), a terminal's pass file (`file`), an
+ * override of a refused scan (`override`) or a person who wrote it by hand (`manual`).
  */
-type PassSource = "live" | "file" | "override";
+type PassSource = "live" | "file" | "override" | "manual";
 
 /** A scan point. */
 type Point = {
@@ -94,9 +101,15 @@ type Pass = {
   readonly decision: Decision;
   /** The first failing check's reason code; null when allowed. */
   readonly reason: string | null;
-  /** The reason's sentence as the gate showed it; empty when allowed. */
+  /**
+   * The reason's sentence as the gate showed it. On a pass written by hand and on a reversing row
+   * the words given for it; empty otherwise.
+   */
   readonly message: string;
-  /** What the gate warned of while deciding (a debt), as it was shown. */
+  /**
+   * What the gate warned of while deciding (a debt), as it was shown; `assigned` on a pass whose
+   * code was given to its holder later (`passes.assign`).
+   */
   readonly warnings: readonly GateWarning[];
   readonly source: PassSource;
   /** The session the pass was matched to (the engine's `matchSession`), or null. */
@@ -263,6 +276,35 @@ type GateDecision = GateCheck & {
   readonly pass: Pass;
 };
 
+/** Whose a recorded pass would be, for the service's `holds`. */
+type HolderClaim = {
+  readonly credential: Credential;
+  /** The credential's person, else its unit. */
+  readonly subject: RecordRef;
+  readonly point: Point;
+  /** The pass's instant (ISO 8601 UTC). */
+  readonly at: string;
+  /** The same instant on the company's wall clock. */
+  readonly local: LocalTime;
+};
+
+/** A code nobody holds, as the recorded passes know it. */
+type UnknownCode = {
+  /** The code as it was read last. */
+  readonly code: string;
+  readonly count: number;
+  readonly firstAt: string;
+  readonly lastAt: string;
+};
+
+/** What `passes.assign` did. */
+type AssignOutcome = {
+  /** Passes that are the holder's now. */
+  readonly assigned: number;
+  /** Passes of the code the service's `holds` did not give the holder; they stay unknown. */
+  readonly skipped: number;
+};
+
 /** One person inside. */
 type InsideEntry = {
   readonly subject: RecordRef;
@@ -281,6 +323,7 @@ type GateFeed = {
 };
 
 export type {
+  AssignOutcome,
   ChainOutcome,
   Credential,
   CredentialKind,
@@ -294,6 +337,7 @@ export type {
   GateDecision,
   GateFeed,
   GateWarning,
+  HolderClaim,
   HolderFacts,
   InactiveReason,
   InsideEntry,
@@ -310,5 +354,6 @@ export type {
   StepRefusal,
   StepVerdict,
   StepWarning,
+  UnknownCode,
   Visit,
 };

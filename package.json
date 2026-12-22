@@ -1,7 +1,7 @@
 {
   "name": "@handijitcom/domain-entry-control",
-  "version": "1.0.0",
-  "description": "Entry control for Han Dijit programs: cards and generated QR codes, an ordered decision chain with the engine's steps, an entitlement and a debt port, warnings kept with the pass, an append-only pass log with every scan in it, a reasoned one-time override, who is inside, a terminal's pass file, and visitors with their plate.",
+  "version": "1.1.0",
+  "description": "Entry control for Han Dijit programs: cards and generated QR codes, an ordered decision chain with the engine's steps, an entitlement and a debt port, warnings kept with the pass, an append-only pass log with every scan in it, plain recording and passes by hand for time keeping, a reasoned one-time override, who is inside, a terminal's pass file, and visitors with their plate.",
   "author": "Ahmet ilhan <ahmetilhan.dev@gmail.com>",
   "license": "MIT",
   "repository": {

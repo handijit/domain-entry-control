@@ -1,11 +1,9 @@
-import { uuidV7From } from "@handijitcom/data";
 import type {
   CellValue,
   ImportField,
   ImportReportBase,
   Row,
 } from "@handijitcom/data";
-import { sha256Hex } from "@handijitcom/data/sqlite";
 
 import {
   cellDecision,
@@ -19,6 +17,7 @@ import {
   REASONS,
 } from "@handijitcom/domain-entry-control";
 import type {
+  Credential,
   Decision,
   Direction,
   EntryImportRequest,
@@ -27,6 +26,7 @@ import type {
 } from "@handijitcom/domain-entry-control";
 
 import type { Internals } from "./context";
+import { filePassId } from "./passes";
 import type { PassLog } from "./passes";
 
 /** A row as an import reads it: the import fields' keys and their cells. */
@@ -98,29 +98,6 @@ type ReadRow = {
 const createImports = (x: Internals, log: PassLog): ImportsPart => {
   const t = x.texts.imports;
 
-  /**
-   * A pass's id derived from its point, code and instant: the same row imported again (or by
-   * another computer) is the same pass, never a second one. `generation` counts the times the row
-   * was imported after its earlier passes were reversed (an import undone, then the file imported
-   * again), so the id stays derived and never meets the reversed pass's.
-   */
-  const passId = (
-    point: Point,
-    key: string,
-    at: string,
-    generation: number
-  ): PassId => {
-    const hex = sha256Hex(
-      `hj-entrycontrol-pass-v2|${point.id}|${key}|${at}|${generation}`
-    );
-    return uuidV7From(
-      Date.parse(at),
-      Uint8Array.from({ length: 10 }, (_, index) =>
-        Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16)
-      )
-    ) as PassId;
-  };
-
   const process: EntryImport["process"] = (request, rows, apply) => {
     if (typeof request !== "object" || request === null)
       throw new TypeError("imports.passLog: the request must be an object");
@@ -155,6 +132,16 @@ const createImports = (x: Internals, log: PassLog): ImportsPart => {
           points.set(key, point);
         }
         return point;
+      };
+
+      const credentials = new Map<string, Credential | null>();
+      const credentialOf = (code: string, key: string): Credential | null => {
+        let credential = credentials.get(key);
+        if (credential === undefined) {
+          credential = x.credentialByCode(code);
+          credentials.set(key, credential);
+        }
+        return credential;
       };
 
       /** A row read whole; null (with every problem noted) when a part is unreadable. */
@@ -219,7 +206,10 @@ const createImports = (x: Internals, log: PassLog): ImportsPart => {
       };
 
       /** The ways this run has read, by holder, ahead of what the log holds. */
-      const lastWay = new Map<string, { way: Direction; at: string }>();
+      const lastWay = new Map<
+        string,
+        { direction: Direction; passedAt: string }
+      >();
       const ids = new Set<string>();
 
       /** The pass a row already is in the log and still counts, or the id it would take. */
@@ -228,7 +218,7 @@ const createImports = (x: Internals, log: PassLog): ImportsPart => {
         key: string
       ): { id: PassId; way: Direction | null } => {
         for (let generation = 0; ; generation += 1) {
-          const id = passId(row.point, key, row.at, generation);
+          const id = filePassId(row.point.id, key, row.at, generation);
           const pass = x.stores.pass.get(id);
           if (pass === undefined) return { id, way: null };
           if (pass.reversed_by === null)
@@ -250,7 +240,11 @@ const createImports = (x: Internals, log: PassLog): ImportsPart => {
         const row = readRow(cells, note);
         if (row === null) return;
         const key = codeKey(row.code);
-        const credential = x.credentialByCode(row.code);
+        const credential = log.heldAt(
+          credentialOf(row.code, key),
+          row.point,
+          row.at
+        );
         const subject = credential?.contact ?? credential?.object ?? null;
         const holder = credential?.contact
           ? `${credential.contact.type}|${credential.contact.id}`
@@ -258,7 +252,7 @@ const createImports = (x: Internals, log: PassLog): ImportsPart => {
         // Only a pass that went through moves its holder in or out.
         const went = (way: Direction): void => {
           if (row.decision === "allow")
-            lastWay.set(holder, { way, at: row.at });
+            lastWay.set(holder, { direction: way, passedAt: row.at });
         };
         const { id, way: logged } = known(row, key);
         if (logged !== null || ids.has(id)) {
@@ -274,11 +268,16 @@ const createImports = (x: Internals, log: PassLog): ImportsPart => {
         if (direction === null) {
           note("direction", t.directionUnknown, "warning");
           const last = lastWay.get(holder);
-          const isInside =
+          direction =
             last === undefined
-              ? log.insideSince(credential, row.at) !== null
-              : last.way === "in" && last.at > x.insideFrom(row.at);
-          direction = isInside ? "out" : "in";
+              ? log.recordedWay(
+                  row.point,
+                  undefined,
+                  credential,
+                  row.code,
+                  row.at
+                )
+              : log.wayAfter(last, row.at);
         }
         went(direction);
         report.createCount += 1;
@@ -298,16 +297,14 @@ const createImports = (x: Internals, log: PassLog): ImportsPart => {
           warnings: [],
           source: "file",
           session: isAllowed
-            ? log.sessionFor(
-                log.factsOf({
-                  point: row.point,
-                  credential,
-                  subject,
-                  direction,
-                  at: row.at,
-                  source: "file",
-                })
-              )
+            ? log.sessionOf({
+                point: row.point,
+                credential,
+                subject,
+                direction,
+                at: row.at,
+                source: "file",
+              })
             : null,
           consumption: null,
         });
@@ -317,14 +314,38 @@ const createImports = (x: Internals, log: PassLog): ImportsPart => {
     });
   };
 
+  /**
+   * The pass a batch's row is now: the one it wrote, or the one `passes.assign` wrote in its
+   * place. A row imported again by a later batch is that batch's.
+   */
+  const currentOf = (id: PassId): PassId | null => {
+    let row = x.stores.pass.get(id);
+    if (row === undefined) return null;
+    const point = row.point_id as string;
+    const key = codeKey(row.presented_code as string);
+    const at = row.passed_at as string;
+    let generation = 0;
+    while (filePassId(point, key, at, generation) !== id) generation += 1;
+    while (row.reversed_by !== null) {
+      generation += 1;
+      row = x.stores.pass.get(filePassId(point, key, at, generation));
+      if (
+        row === undefined ||
+        !x.toPass(row).warnings.some(({ code }) => code === REASONS.assigned)
+      )
+        return null;
+    }
+    return row.id as PassId;
+  };
+
   const undo: EntryImport["undo"] = (entry) => {
-    const row = x.stores.pass.get(entry.passId);
-    if (row === undefined || row.reversed_by !== null)
+    const id = currentOf(entry.passId);
+    if (id === null)
       return {
         done: 0,
         skipped: [{ id: entry.id, reason: t.undoReversed }],
       };
-    log.reverse(entry.passId);
+    log.reverse(id);
     return { done: 1, skipped: [] };
   };
 
