@@ -139,7 +139,8 @@ type Internals = {
 
 /** A pass with the override that granted it (`o_*`), as every pass read selects it. */
 const PASS_SELECT = `SELECT p.*, o.id AS o_id, o.denied_pass_id AS o_denied, o.reason AS o_reason
-  FROM entrycontrol_pass p LEFT JOIN entrycontrol_override o ON o.granted_pass_id = p.id`;
+  FROM entrycontrol_pass p LEFT JOIN entrycontrol_override o ON o.granted_pass_id = p.id
+    AND o.deleted_at IS NULL`;
 
 const REF_TYPE = /^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9_]*)+$/;
 

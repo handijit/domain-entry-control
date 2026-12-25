@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-25
+
+### Fixed
+
+- The passes of a gate are read by the index of their overrides; each row read every override.
+
 ## [1.1.1] - 2026-12-23
 
 ### Fixed
